@@ -107,11 +107,12 @@ export default function App() {
   const [engineMultiPv, setEngineMultiPv] = useState(config.engine.multiPv);
   const [showAbout, setShowAbout] = useState(false);
 
-  // "Analyze game": scores every unscored move in the log with background
-  // searches, writing each result through the same recordEval as the live
-  // analysis below. Cancelled directly from the only two paths that replace or
-  // truncate the log (handleFenChange, loadGame) and when the engine's MultiPV
-  // changes, so one run never mixes settings or writes onto a different game.
+  // "Analyze game": scores every position in the log that still needs a score,
+  // with background searches, writing each result through the same recordEval
+  // as the live analysis below. Cancelled directly from the only two paths that
+  // replace or truncate the log (handleFenChange, loadGame) and when the
+  // engine's MultiPV changes, so one run never mixes settings or writes onto a
+  // different game.
   const sweep = useGameSweep({
     workerUrl: stockfishUrl,
     entries: game.entries,

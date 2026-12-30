@@ -1,5 +1,6 @@
-// "Analyze game": score every unscored position in the move log in one go, so a
-// pasted game can be graded without stepping through it move by move.
+// "Analyze game": score every position in the move log that still needs a score
+// (see needsScore in recordEval) in one go, so a pasted game can be graded
+// without stepping through it move by move.
 //
 // Runs on the same engine as the live analysis, at the same depth and MultiPV,
 // so a move gets the same mark either way (see multipv-changes-grading in App).
@@ -11,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analyze } from "./analyzeEngine";
 import { SearchPreempted } from "./stockfishWorker";
-import { isCompleteResult, isScored } from "./recordEval";
+import { isCompleteResult, isScored, sweepTargets } from "./recordEval";
 import { config } from "../config/config";
 import type { AnalysisResult, MoveLogEntry } from "../config/types";
 
@@ -29,8 +30,8 @@ interface UseGameSweepOptions {
 export interface GameSweep {
   running: boolean;
   done: number;
-  // Positions this run set out to score - the unscored ones when it started,
-  // not every entry in the log.
+  // Positions this run set out to score - the ones that needed a score when it
+  // started, not every entry in the log.
   total: number;
   error: string | null;
   start: (multiPv: number) => void;
@@ -82,9 +83,7 @@ export function useGameSweep({
       const gen = ++generation.current;
       const live = () => gen === generation.current;
       const depth = config.engine.depth;
-      const targets = entriesRef.current.flatMap((entry, index) =>
-        isScored(entry) ? [] : [{ index, fen: entry.fen }]
-      );
+      const targets = sweepTargets(entriesRef.current);
       setError(null);
       if (targets.length === 0) {
         setProgress(null);
@@ -104,9 +103,8 @@ export function useGameSweep({
               background: true,
             });
             if (!live()) return;
-            // A checkmate or stalemate has no lines, so nothing to record.
-            // A line short of full depth isn't recorded either, with one
-            // expected exception: the engine caps a mate-in-one search after a
+            // A line short of full depth isn't recorded, with one expected
+            // exception: the engine caps a mate-in-one search after a
             // grace period, and that result is exact however shallow it is
             // (isCompleteResult). For anything else this is a backstop - a
             // background search that finishes ends at `go depth` - and stepping

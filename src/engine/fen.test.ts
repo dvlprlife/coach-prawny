@@ -22,6 +22,7 @@ import {
   getCastlingRights,
   setCastlingRight,
   castlingIsPossible,
+  hasNoLegalMoves,
 } from "./fen";
 
 // Kings on their home squares, no rooks anywhere: every castling right is
@@ -253,5 +254,28 @@ describe("castlingIsPossible", () => {
   // A same-coloured piece standing on the rook's home square is not a rook.
   it("does not mistake another piece on the rook square for a rook", () => {
     expect(castlingIsPossible("4k3/8/8/8/8/8/8/4K2N", "K")).toBe(false);
+  });
+});
+
+describe("hasNoLegalMoves", () => {
+  it("is true for checkmate and stalemate", () => {
+    expect(hasNoLegalMoves("1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17")).toBe(true);
+    expect(hasNoLegalMoves("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")).toBe(true);
+  });
+
+  // The engine scores these, so they must not count as finished. Both fail with
+  // chess.js's isGameOver(), which is the obvious but wrong check here.
+  it("is false for a draw by rule, which still has moves", () => {
+    expect(hasNoLegalMoves("8/8/4k3/8/8/4K3/8/8 w - - 0 1")).toBe(false); // bare kings
+    expect(hasNoLegalMoves("8/8/4k3/8/8/4K3/7R/8 w - - 100 80")).toBe(false); // 50 moves
+  });
+
+  it("is false for an ordinary position, in check or not", () => {
+    expect(hasNoLegalMoves(STARTING_FEN)).toBe(false);
+    expect(hasNoLegalMoves(`${BLACK_IN_CHECK} b - - 0 1`)).toBe(false);
+  });
+
+  it("is false, not a throw, for a FEN chess.js rejects", () => {
+    expect(hasNoLegalMoves("8/8/8/8/8/4K3/7R/8 b - - 0 1")).toBe(false); // no black king
   });
 });

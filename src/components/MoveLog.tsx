@@ -13,7 +13,7 @@ import {
   type MoveAssessment,
   type MoveQuality,
 } from "../engine/moveQuality";
-import { isScored } from "../engine/recordEval";
+import { needsScore } from "../engine/recordEval";
 import type { GameSweep } from "../engine/useGameSweep";
 import type { MoveLogEntry } from "../config/types";
 
@@ -200,10 +200,9 @@ export function MoveLog({
   onAnalyzeGame,
 }: MoveLogProps) {
   const rows = buildRows(entries);
-  // Nothing to sweep once every position is scored. A game ending in mate keeps
-  // one unscored entry for good (the engine returns no lines there), so the
-  // button stays live for it - pressing it again is one instant search.
-  const unscored = entries.some((entry) => !isScored(entry));
+  // Nothing to sweep once no position needs a score. A final checkmate or
+  // stalemate has none to get, so it does not keep the button live.
+  const unscored = entries.some(needsScore);
   const [copied, setCopied] = useState(false);
   const listRef = useRef<HTMLOListElement | null>(null);
   const currentRowRef = useRef<HTMLLIElement | null>(null);
