@@ -2,13 +2,28 @@
 // by the live analysis (App's onResult) and the whole-game sweep
 // (useGameSweep), so the two can't drift into scoring moves differently.
 
-import { getSideToMove } from "./fen";
-import type { AnalysisResult, MoveLogEntry } from "../config/types";
+import { getSideToMove, hasNoLegalMoves } from "./fen";
+import type { AnalysisResult, Fen, MoveLogEntry } from "../config/types";
 
 // A position counts as scored once its evaluation has been recorded. Either
 // field will do: a forced mate has mateIn and a null evalCp.
 export function isScored(entry: MoveLogEntry): boolean {
   return entry.evalCp != null || entry.mateIn != null;
+}
+
+// Whether a position still needs a score. Not the same as !isScored: a checkmate
+// or stalemate has no score and cannot get one. The cheap test comes first, so
+// chess.js only runs for an entry that has no score.
+export function needsScore(entry: MoveLogEntry): boolean {
+  return !isScored(entry) && !hasNoLegalMoves(entry.fen);
+}
+
+// The positions "Analyze game" has to search, in log order. MoveLog enables the
+// button on the same needsScore, so an enabled button has work to do.
+export function sweepTargets(entries: MoveLogEntry[]): { index: number; fen: Fen }[] {
+  return entries.flatMap((entry, index) =>
+    needsScore(entry) ? [{ index, fen: entry.fen }] : []
+  );
 }
 
 // Whether a finished search can be recorded as the position's score: its

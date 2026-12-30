@@ -87,6 +87,20 @@ export function validateFen(fen: Fen): FenValidation {
   }
 }
 
+// Whether the side to move has no legal move: checkmate or stalemate. The
+// engine returns no lines for such a position, so there is nothing to score.
+//
+// Deliberately not chess.js's isGameOver(): that is also true for draws by rule
+// (bare kings, the 50-move count), and the engine scores those like any other
+// position. A FEN chess.js rejects returns false - it is not a finished game.
+export function hasNoLegalMoves(fen: Fen): boolean {
+  try {
+    return new Chess(fen).moves().length === 0;
+  } catch {
+    return false;
+  }
+}
+
 // Side-to-move lives in the FEN's 2nd field ("w" or "b"). The toggle flips it
 // without disturbing the rest of the position.
 export function getSideToMove(fen: Fen): "w" | "b" {

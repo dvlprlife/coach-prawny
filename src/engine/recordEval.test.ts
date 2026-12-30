@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isCompleteResult, isScored, recordEval } from "./recordEval";
+import { isCompleteResult, isScored, needsScore, recordEval, sweepTargets } from "./recordEval";
+import { parsePgn } from "./pgn";
 import type { AnalysisResult, EngineMove, MoveLogEntry } from "../config/types";
 
 const A = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -58,6 +59,56 @@ describe("isScored", () => {
     expect(isScored({ fen: A, evalCp: null, mateIn: null })).toBe(false);
     expect(isScored({ fen: A, evalCp: 0 })).toBe(true);
     expect(isScored({ fen: A, evalCp: null, mateIn: 2 })).toBe(true);
+  });
+});
+
+const CHECKMATE = "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17";
+const STALEMATE = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1";
+const BARE_KINGS = "8/8/4k3/8/8/4K3/8/8 w - - 0 1";
+
+describe("needsScore", () => {
+  it("is true for an unscored position with legal moves", () => {
+    expect(needsScore({ fen: A })).toBe(true);
+    // Drawn by rule, but the engine still scores it.
+    expect(needsScore({ fen: BARE_KINGS })).toBe(true);
+  });
+
+  it("is false once the position has a score", () => {
+    expect(needsScore({ fen: A, evalCp: 0 })).toBe(false);
+    expect(needsScore({ fen: A, evalCp: null, mateIn: 2 })).toBe(false);
+  });
+
+  it("is false for a checkmate or stalemate, which has no score to get", () => {
+    expect(needsScore({ fen: CHECKMATE })).toBe(false);
+    expect(needsScore({ fen: STALEMATE })).toBe(false);
+  });
+});
+
+describe("sweepTargets", () => {
+  // The Opera Game: 33 moves, so 34 positions, and the last one is checkmate.
+  const parsed = parsePgn(
+    "1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 " +
+      "8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 " +
+      "14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0"
+  );
+  if (!parsed.ok) throw new Error(parsed.error);
+  const entries = parsed.game.entries;
+
+  it("lists the positions in log order and leaves out the final checkmate", () => {
+    expect(entries).toHaveLength(34);
+    const targets = sweepTargets(entries);
+    expect(targets.map((t) => t.index)).toEqual(Array.from({ length: 33 }, (_, i) => i));
+    expect(targets[5]).toEqual({ index: 5, fen: entries[5].fen });
+  });
+
+  it("leaves out positions that already have a score, keeping their log index", () => {
+    const some = entries.map((e, i) => (i === 0 || i === 2 ? { ...e, evalCp: 10 } : e));
+    expect(sweepTargets(some).slice(0, 3).map((t) => t.index)).toEqual([1, 3, 4]);
+  });
+
+  it("is empty when only the checkmate has no score", () => {
+    const scored = entries.map((e, i) => (i < 33 ? { ...e, evalCp: 10 } : e));
+    expect(sweepTargets(scored)).toEqual([]);
   });
 });
 
